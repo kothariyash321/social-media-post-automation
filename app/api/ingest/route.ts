@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { runGenerate, runTranscribe } from "@/lib/pipeline";
 import type { InputType } from "@/lib/types";
 import { formatApiError } from "@/lib/utils";
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const { data: upload, error } = await supabaseAdmin
+  const { data: upload, error } = await getSupabaseAdmin()
     .from("raw_uploads")
     .insert({
       input_type: inputType,
@@ -61,12 +61,12 @@ export async function POST(req: Request) {
 
   if (file) {
     const filePath = `uploads/${upload.id}/${file.name}`;
-    const { error: storageError } = await supabaseAdmin.storage
+    const { error: storageError } = await getSupabaseAdmin().storage
       .from("content-inputs")
       .upload(filePath, file);
 
     if (storageError) {
-      await supabaseAdmin
+      await getSupabaseAdmin()
         .from("raw_uploads")
         .update({
           status: "error",
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
       return Response.json({ error: storageError.message }, { status: 500 });
     }
 
-    await supabaseAdmin
+    await getSupabaseAdmin()
       .from("raw_uploads")
       .update({ file_path: filePath })
       .eq("id", upload.id);
@@ -85,7 +85,7 @@ export async function POST(req: Request) {
   if (inputType === "audio" || inputType === "video") {
     void runTranscribe(upload.id).catch(async (e) => {
       const msg = formatApiError(e);
-      await supabaseAdmin
+      await getSupabaseAdmin()
         .from("raw_uploads")
         .update({
           status: "error",
@@ -100,7 +100,7 @@ export async function POST(req: Request) {
     await runGenerate(upload.id, rawText ?? "");
   } catch (e) {
     const msg = formatApiError(e);
-    await supabaseAdmin
+    await getSupabaseAdmin()
       .from("raw_uploads")
       .update({
         status: "error",

@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 const PLATFORM_ORDER = ["linkedin", "instagram", "x", "youtube"] as const;
 
@@ -7,7 +7,7 @@ export async function GET(req: Request) {
   const upload_id = searchParams.get("upload_id");
   const status = searchParams.get("status");
 
-  let query = supabaseAdmin
+  let query = getSupabaseAdmin()
     .from("content_drafts")
     .select("*")
     .order("created_at", { ascending: true });

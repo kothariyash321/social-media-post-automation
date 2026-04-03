@@ -1,6 +1,6 @@
 import Link from "next/link";
 import HistoryTable from "@/components/HistoryTable";
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import type { ContentDraft } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ export default async function DashboardPage() {
   let error: string | null = null;
 
   try {
-    const { data, error: qErr } = await supabaseAdmin
+    const { data, error: qErr } = await getSupabaseAdmin()
       .from("content_drafts")
       .select("*")
       .order("created_at", { ascending: false })
