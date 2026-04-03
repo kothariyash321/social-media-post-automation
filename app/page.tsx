@@ -1,101 +1,170 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import DraftGrid from "@/components/DraftGrid";
+import InputForm from "@/components/InputForm";
+import type { ContentDraft } from "@/lib/types";
+
+type Mode = "text" | "file" | "url";
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+  const [mode, setMode] = useState<Mode>("text");
+  const [text, setText] = useState("");
+  const [url, setUrl] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("");
+  const [pipelineError, setPipelineError] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<ContentDraft[]>([]);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  useEffect(() => {
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, []);
+
+  const submit = async () => {
+    setLoading(true);
+    setDrafts([]);
+    setPipelineError(null);
+    setStatusMsg("Uploading...");
+
+    const fd = new FormData();
+    if (mode === "text") {
+      fd.append("input_type", "text");
+      fd.append("raw_text", text);
+    } else if (mode === "url") {
+      fd.append("input_type", "url");
+      fd.append("raw_text", url);
+    } else if (file) {
+      const isVideo = file.type.startsWith("video/");
+      fd.append("input_type", isVideo ? "video" : "audio");
+      fd.append("file", file);
+    } else {
+      setLoading(false);
+      setStatusMsg("");
+      return;
+    }
+
+    const res = await fetch("/api/ingest", { method: "POST", body: fd });
+    const json = (await res.json()) as {
+      upload_id?: string;
+      status?: string;
+      error?: string;
+    };
+
+    if (!res.ok) {
+      setPipelineError(json.error ?? "Request failed");
+      setLoading(false);
+      setStatusMsg("");
+      return;
+    }
+
+    const upload_id = json.upload_id!;
+    if (json.status === "complete") {
+      const d = await fetch(`/api/drafts?upload_id=${upload_id}`).then((r) =>
+        r.json()
+      );
+      setDrafts(d.data ?? []);
+      setLoading(false);
+      setStatusMsg("");
+      return;
+    }
+
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(async () => {
+      const st = await fetch(`/api/upload-status?upload_id=${upload_id}`).then(
+        (r) => r.json()
+      );
+      if (st.status === "error") {
+        if (pollRef.current) clearInterval(pollRef.current);
+        setPipelineError(st.error_msg ?? "Pipeline failed");
+        setLoading(false);
+        setStatusMsg("");
+        return;
+      }
+      const { data } = await fetch(`/api/drafts?upload_id=${upload_id}`).then(
+        (r) => r.json()
+      );
+      if (data?.length === 4) {
+        if (pollRef.current) clearInterval(pollRef.current);
+        setDrafts(data);
+        setLoading(false);
+        setStatusMsg("");
+      }
+    }, 3000);
+  };
+
+  const handleStatusChange = (
+    id: string,
+    status: "approved" | "rejected",
+    txt: string
+  ) => {
+    setDrafts((d) =>
+      d.map((dr) =>
+        dr.id === id ? { ...dr, status, edited_text: txt } : dr
+      )
+    );
+  };
+
+  const canSubmit =
+    mode === "text"
+      ? !!text.trim()
+      : mode === "url"
+        ? !!url.trim()
+        : !!file;
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-10">
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="mb-1 text-2xl font-semibold">Content Pipeline</h1>
+          <p className="text-sm text-gray-500">
+            Paste a transcript, an article URL, or upload a recording. Get 4
+            platform drafts in Saad&apos;s voice.
+          </p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          href="/dashboard"
+          className="text-sm font-medium text-gray-700 underline-offset-4 hover:underline"
         >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
+          Draft history →
+        </Link>
+      </div>
+
+      <InputForm
+        mode={mode}
+        onModeChange={setMode}
+        text={text}
+        url={url}
+        onTextChange={setText}
+        onUrlChange={setUrl}
+        file={file}
+        onFileChange={setFile}
+      />
+
+      <div className="mb-8 flex justify-end">
+        <button
+          type="button"
+          onClick={submit}
+          disabled={loading || !canSubmit}
+          className="rounded-lg bg-gray-900 px-6 py-2.5 text-sm text-white hover:bg-gray-700 disabled:opacity-40"
         >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+          {loading ? statusMsg || "Processing..." : "Generate drafts"}
+        </button>
+      </div>
+
+      {pipelineError && (
+        <p className="mb-4 text-sm text-red-600" role="alert">
+          {pipelineError}
+        </p>
+      )}
+
+      {drafts.length === 4 && (
+        <DraftGrid drafts={drafts} onStatusChange={handleStatusChange} />
+      )}
+    </main>
   );
 }
