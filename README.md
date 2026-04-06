@@ -39,7 +39,7 @@
 ## Quick start
 
 ```bash
-git clone <your-repo-url>
+git clone [<your-repo-url>](https://github.com/kothariyash321/social-media-post-automation)
 cd <project-folder>
 npm install
 ```
@@ -102,7 +102,7 @@ Optional tuning: `OPENAI_MODEL`, `OPENAI_WHISPER_MODEL`, `OPENAI_MAX_TOKENS`, `M
 
 ## License
 
-Use and modify freely for your own projects. Add a `LICENSE` file in your repository if you want a formal terms statement.
+MIT
 
 ---
 
