@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { runGenerate, runTranscribe } from "@/lib/pipeline";
 import type { InputType } from "@/lib/types";
@@ -83,7 +84,25 @@ export async function POST(req: Request) {
   }
 
   if (inputType === "audio" || inputType === "video") {
-    void runTranscribe(upload.id).catch(async (e) => {
+    waitUntil(
+      runTranscribe(upload.id).catch(async (e) => {
+        const msg = formatApiError(e);
+        await getSupabaseAdmin()
+          .from("raw_uploads")
+          .update({
+            status: "error",
+            error_msg: msg,
+          })
+          .eq("id", upload.id);
+      })
+    );
+    return Response.json({ upload_id: upload.id, status: "pending" });
+  }
+
+  // Text / URL: respond immediately so Vercel does not hit the ~10s Hobby limit while
+  // waiting for OpenAI. Background work is tied to the invocation via waitUntil.
+  waitUntil(
+    runGenerate(upload.id, rawText ?? "").catch(async (e) => {
       const msg = formatApiError(e);
       await getSupabaseAdmin()
         .from("raw_uploads")
@@ -92,23 +111,8 @@ export async function POST(req: Request) {
           error_msg: msg,
         })
         .eq("id", upload.id);
-    });
-    return Response.json({ upload_id: upload.id, status: "pending" });
-  }
+    })
+  );
 
-  try {
-    await runGenerate(upload.id, rawText ?? "");
-  } catch (e) {
-    const msg = formatApiError(e);
-    await getSupabaseAdmin()
-      .from("raw_uploads")
-      .update({
-        status: "error",
-        error_msg: msg,
-      })
-      .eq("id", upload.id);
-    return Response.json({ error: msg, upload_id: upload.id }, { status: 500 });
-  }
-
-  return Response.json({ upload_id: upload.id, status: "complete" });
+  return Response.json({ upload_id: upload.id, status: "pending" });
 }

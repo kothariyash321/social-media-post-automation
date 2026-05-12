@@ -48,7 +48,16 @@ export default function Home() {
       return;
     }
 
-    const res = await fetch("/api/ingest", { method: "POST", body: fd });
+    let res: Response;
+    try {
+      res = await fetch("/api/ingest", { method: "POST", body: fd });
+    } catch {
+      setPipelineError("Network error — try again.");
+      setLoading(false);
+      setStatusMsg("");
+      return;
+    }
+
     const json = (await res.json()) as {
       upload_id?: string;
       status?: string;
@@ -73,8 +82,9 @@ export default function Home() {
       return;
     }
 
-    if (pollRef.current) clearInterval(pollRef.current);
-    pollRef.current = setInterval(async () => {
+    setStatusMsg("Generating drafts…");
+
+    const check = async () => {
       const st = await fetch(`/api/upload-status?upload_id=${upload_id}`).then(
         (r) => r.json()
       );
@@ -94,7 +104,11 @@ export default function Home() {
         setLoading(false);
         setStatusMsg("");
       }
-    }, 3000);
+    };
+
+    if (pollRef.current) clearInterval(pollRef.current);
+    void check();
+    pollRef.current = setInterval(() => void check(), 2000);
   };
 
   const handleStatusChange = (

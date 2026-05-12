@@ -39,7 +39,11 @@
 ## Quick start
 
 ```bash
+<<<<<<< HEAD
 git clone [<your-repo-url>](https://github.com/kothariyash321/social-media-post-automation)
+=======
+git clone <your-repo-url>
+>>>>>>> bb5fd72 (Add Saad voice guide as markdown + webpack import)
 cd <project-folder>
 npm install
 ```
@@ -102,7 +106,11 @@ Optional tuning: `OPENAI_MODEL`, `OPENAI_WHISPER_MODEL`, `OPENAI_MAX_TOKENS`, `M
 
 ## License
 
+<<<<<<< HEAD
 MIT
+=======
+Use and modify freely for your own projects. Add a `LICENSE` file in your repository if you want a formal terms statement.
+>>>>>>> bb5fd72 (Add Saad voice guide as markdown + webpack import)
 
 ---
 

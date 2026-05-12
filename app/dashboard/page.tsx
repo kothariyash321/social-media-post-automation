@@ -43,9 +43,11 @@ export default async function DashboardPage() {
       {error && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           {error} — Run the SQL in{" "}
-          <code className="rounded bg-white px-1">supabase/schema.sql</code> and
-          set service role + URL in{" "}
-          <code className="rounded bg-white px-1">.env.local</code>.
+          <code className="rounded bg-white px-1">supabase/schema.sql</code>.
+          Locally: <code className="rounded bg-white px-1">.env.local</code>.
+          On Vercel: Project → Settings → Environment Variables (same names),
+          enable for Production (and Preview if you use preview URLs), then
+          redeploy.
         </p>
       )}
 

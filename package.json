@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.101.1",
+    "@vercel/functions": "^3.4.3",
     "next": "14.2.35",
     "openai": "^6.33.0",
     "pg": "^8.20.0",
